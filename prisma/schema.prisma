@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(VIEWER)
+  area      Area
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sentMessages    Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  documents       Document[]
+  nonConformities NonConformity[] @relation("AssignedNC")
+}
+
+enum Role {
+  SUPER_ADMIN
+  AREA_ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum Area {
+  ISO
+  DESIGN
+  MARKETING
+  SALES_FORVAC
+  SALES_HYDROMAGIC
+  BILLING
+  RRHH
+  PRODUCTION
+  QUALITY
+  ADMIN
+}
+
+model Document {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  name           String
+  type           DocType
+  norm           ISONorm?
+  version        String    @default("1.0")
+  revisionNum    Int       @default(0)
+  process        String
+  responsible    String
+  issueDate      DateTime
+  revisionDate   DateTime
+  status         DocStatus @default(ACTIVE)
+  filePath       String?
+  externalSource String?
+  createdById    String
+  createdBy      User      @relation(fields: [createdById], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+enum DocType {
+  POLICY
+  PROCEDURE
+  MANUAL
+  FORMAT
+  RECORD
+  INSTRUCTION
+  EXTERNAL_NORM
+  EXTERNAL_REF
+}
+
+enum DocStatus {
+  DRAFT
+  REVIEW
+  ACTIVE
+  OBSOLETE
+}
+
+enum ISONorm {
+  ISO_9001
+  ISO_14001
+  ISO_27001
+}
+
+model NonConformity {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  norm         ISONorm
+  description  String
+  process      String
+  status       NCStatus  @default(OPEN)
+  severity     Severity  @default(MINOR)
+  dueDate      DateTime
+  closedAt     DateTime?
+  rootCause    String?
+  action       String?
+  assignedToId String
+  assignedTo   User      @relation("AssignedNC", fields: [assignedToId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+enum NCStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+enum Severity {
+  MINOR
+  MAJOR
+  CRITICAL
+}
+
+model Lead {
+  id             String        @id @default(cuid())
+  company        String
+  contact        String
+  email          String
+  phone          String?
+  value          Float?
+  stage          LeadStage     @default(NEW)
+  source         LeadSource    @default(OTHER)
+  notes          String?
+  companyTarget  CompanyTarget @default(FORVAC)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  convertedAt    DateTime?
+}
+
+enum LeadStage {
+  NEW
+  CONTACTED
+  PROPOSAL
+  CONVERTED
+  LOST
+}
+
+enum LeadSource {
+  LINKEDIN
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  WEBSITE
+  REFERRAL
+  COLD_CALL
+  OTHER
+}
+
+enum CompanyTarget {
+  FORVAC
+  HYDROMAGIC
+}
+
+model Message {
+  id         String    @id @default(cuid())
+  content    String
+  fileUrl    String?
+  fileType   String?
+  senderId   String
+  sender     User      @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User      @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+}
